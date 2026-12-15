@@ -9,49 +9,48 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Forráskód lehúzása (Checkout)
+      - name: Forraskod lehuzasa
         uses: actions/checkout@v4
 
-      - name: Python környezet beállítása
+      - name: Python beallitasa
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Függőségek telepítése (Build előkészítés)
+      - name: Fuggosegek telepitese
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Unit tesztek futtatása
+      - name: Unit tesztek futtatasa
         run: pytest -v
 
-      - name: Docker image buildelése és artifact mentése
+      - name: Alkalmazas csomagolasa artifactkent
         run: |
-          docker build -t devops-mini-app:${{ github.sha }} .
-          docker save devops-mini-app:${{ github.sha }} -o app-image.tar
+          tar -czf app-artifact.tar.gz app.py requirements.txt Dockerfile tests
 
-      - name: Build artifact feltöltése
+      - name: Build artifact feltoltese
         uses: actions/upload-artifact@v4
         with:
           name: devops-mini-app-artifact
-          path: app-image.tar
+          path: app-artifact.tar.gz
 
   deploy-sandbox:
     needs: build-and-test
     runs-on: ubuntu-latest
     steps:
-      - name: Artifact letöltése a sandbox runnerre
+      - name: Artifact letoltese
         uses: actions/download-artifact@v4
         with:
           name: devops-mini-app-artifact
 
-      - name: Docker image betöltése és indítása (Deploy)
+      - name: Alkalmazas kibontasa es inditasa sandboxban
         run: |
-          docker load -i app-image.tar
-          docker run -d --name sandbox-mini-app -p 5000:5000 devops-mini-app:${{ github.sha }}
-
-      - name: Alkalmazás elérhetőségének ellenőrzése (Definition of Done)
-        run: |
+          mkdir -p sandbox-deploy
+          tar -xzf app-artifact.tar.gz -C sandbox-deploy
+          cd sandbox-deploy
+          python -m pip install -r requirements.txt
+          nohup gunicorn --bind 127.0.0.1:5000 app:app > app.log 2>&1 &
           sleep 2
-          curl -fsS http://localhost:5000/health
-          curl -fsS http://localhost:5000/items
+          curl -fsS http://127.0.0.1:5000/health
+          curl -fsS http://127.0.0.1:5000/items
