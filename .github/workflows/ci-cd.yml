@@ -23,7 +23,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Unit tesztek futtatasa
-        run: pytest -v
+        run: python -m pytest -v
 
       - name: Alkalmazas csomagolasa artifactkent
         run: |
